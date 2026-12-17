@@ -26,6 +26,8 @@ class ConcernCategoryResource extends Resource
 {
     protected static ?string $model = ConcernCategory::class;
 
+    protected static bool $isScopedToTenant = false;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
     protected static string | UnitEnum | null $navigationGroup = NavigationGroup::Administration;

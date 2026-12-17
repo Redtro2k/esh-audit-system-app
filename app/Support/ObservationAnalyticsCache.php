@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Closure;
+use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -13,7 +14,12 @@ class ObservationAnalyticsCache
     public static function remember(string $namespace, array $context, \DateTimeInterface|\DateInterval|int|null $ttl, Closure $callback): mixed
     {
         $version = Cache::get(self::VERSION_KEY, 'v1');
-        $fingerprint = sha1(json_encode(self::normalize($context), JSON_THROW_ON_ERROR));
+        // Always isolate consumers, including charts that omit tenancy from their context.
+        $fingerprint = sha1(json_encode(self::normalize([
+            'tenantId' => Filament::getTenant()?->getKey(),
+            'userId' => auth()->id(),
+            'context' => $context,
+        ]), JSON_THROW_ON_ERROR));
         $key = "observations:analytics:{$namespace}:{$version}:{$fingerprint}";
 
         return Cache::remember($key, $ttl ?? now()->addMinutes(10), $callback);

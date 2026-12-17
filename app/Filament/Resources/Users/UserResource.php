@@ -10,19 +10,24 @@ use App\Filament\Resources\Users\Pages\ViewUser;
 use App\Filament\Resources\Users\Schemas\UserForm;
 use App\Filament\Resources\Users\Schemas\UsersInfolist;
 use App\Filament\Resources\Users\Tables\UsersTable;
+use App\Models\Dealer;
 use App\Models\User;
 use BackedEnum;
+use Filament\Facades\Filament;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Spatie\Permission\Models\Role;
 use UnitEnum;
 
 class UserResource extends Resource
 {
     protected static ?string $model = User::class;
+
+    protected static ?string $tenantOwnershipRelationshipName = 'dealers';
 
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedUsers;
 
@@ -55,34 +60,39 @@ class UserResource extends Resource
 
     public static function canCreate(): bool
     {
-        return static::canManageUsers();
+        return static::canManageTenantUsers();
     }
 
     public static function canEdit($record): bool
     {
-        return static::canManageUsers() || static::canAssignTeams();
+        return static::canManageTenantUsers($record)
+            || (static::canAssignTeams() && $record->hasRole('contributor'));
     }
 
     public static function canView($record): bool
     {
-        return static::canViewUsers();
+        return static::canManageTenantUsers($record)
+            || (static::canAssignTeams() && $record->hasRole('contributor'));
     }
 
     public static function canDelete($record): bool
     {
-        return static::canManageUsers() && auth()->id() !== $record->getKey();
+        return static::canManageTenantUsers($record) && auth()->id() !== $record->getKey();
     }
 
     public static function canDeleteAny(): bool
     {
-        return static::canManageUsers();
+        return static::canManageTenantUsers();
     }
 
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
             ->with(['department', 'dealers', 'team', 'roles'])
-            ->when(static::canAssignTeams() && ! static::canManageUsers(), function (Builder $query): void {
+            ->when(! static::canManageUsers() && auth()->user()?->hasRole('admin'), function (Builder $query): void {
+                $query->whereDoesntHave('roles', fn (Builder $roles) => $roles->where('name', 'developer'));
+            })
+            ->when(static::canAssignTeams() && ! static::canManageTenantUsers(), function (Builder $query): void {
                 $query->role('contributor');
             });
     }
@@ -136,13 +146,55 @@ class UserResource extends Resource
         return auth()->user()?->hasRole('developer') ?? false;
     }
 
+    public static function canManageTenantUsers(?User $record = null): bool
+    {
+        $user = auth()->user();
+
+        if (! $user) {
+            return false;
+        }
+
+        if ($user->hasRole('developer')) {
+            return true;
+        }
+
+        $tenant = Filament::getTenant();
+
+        if (! $user->hasRole('admin') || ! $tenant instanceof Dealer) {
+            return false;
+        }
+
+        if (! $user->dealers()->whereKey($tenant)->exists() || $record?->hasRole('developer')) {
+            return false;
+        }
+
+        return ! $record || $record->dealers()->whereKey($tenant)->exists();
+    }
+
     public static function canViewUsers(): bool
     {
-        return static::canManageUsers() || static::canAssignTeams();
+        return static::canManageTenantUsers() || static::canAssignTeams();
     }
 
     public static function canAssignTeams(): bool
     {
         return auth()->user()?->hasRole('auditor') ?? false;
+    }
+
+    public static function includesDeveloperRole(array $roles): bool
+    {
+        $normalizedRoles = collect($roles)
+            ->filter(fn ($role) => filled($role))
+            ->map(fn ($role) => is_string($role) ? strtolower(trim($role)) : $role)
+            ->values();
+
+        if ($normalizedRoles->contains('developer')) {
+            return true;
+        }
+
+        return Role::query()
+            ->where('name', 'developer')
+            ->whereIn('id', $normalizedRoles->map(fn ($role) => (int) $role)->all())
+            ->exists();
     }
 }

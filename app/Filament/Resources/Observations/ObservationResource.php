@@ -39,12 +39,35 @@ class ObservationResource extends Resource
 
     public static function canDelete($record): bool
     {
-        return auth()->user()?->hasRole('developer') ?? false;
+        $user = auth()->user();
+
+        if (! $user) {
+            return false;
+        }
+
+        return $user->hasRole('developer')
+            || ($user->hasRole('admin')
+                && $record instanceof Observation
+                && static::canAccessObservationDealer($record, $user));
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return auth()->user()?->hasAnyRole(['developer', 'admin']) ?? false;
     }
 
     public static function canEdit($record): bool
     {
         return static::canUpdateObservation($record);
+    }
+
+    public static function canCreate(): bool
+    {
+        $user = auth()->user();
+
+        return $user
+            && ! $user->hasRole('gm')
+            && $user->hasAnyRole(['auditor', 'admin', 'contributor', 'developer']);
     }
 
     public static function canUpdateObservation(?Observation $record): bool
@@ -71,8 +94,12 @@ class ObservationResource extends Resource
             return false;
         }
 
-        if ($user->hasRole('developer') && ! $record) {
+        if ($user->hasRole('developer')) {
             return true;
+        }
+
+        if ($user->hasRole('admin')) {
+            return ! $record || static::canAccessObservationDealer($record, $user);
         }
 
         if ($user->hasRole('auditor')) {
@@ -164,7 +191,11 @@ class ObservationResource extends Resource
         $query = static::getBaseObservationQuery();
         $user = auth()->user();
 
-        if (! $user || $user->hasAnyRole(['developer', 'remediator', 'gm'])) {
+        if (! $user) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        if ($user->hasRole('developer')) {
             return $query;
         }
 
@@ -188,8 +219,12 @@ class ObservationResource extends Resource
             return $query->whereRaw('1 = 0');
         }
 
-        if ($user->hasAnyRole(['developer', 'gm'])) {
+        if ($user->hasRole('developer')) {
             return $query;
+        }
+
+        if ($user->hasAnyRole(['admin', 'gm'])) {
+            return static::applyDealerVisibility($query, $user);
         }
 
         $hasVisibilityRule = false;
@@ -254,8 +289,12 @@ class ObservationResource extends Resource
 
     protected static function canViewObservationWithoutMention(Observation $record, User $user): bool
     {
-        if ($user->hasAnyRole(['developer', 'gm'])) {
+        if ($user->hasRole('developer')) {
             return true;
+        }
+
+        if ($user->hasAnyRole(['admin', 'gm'])) {
+            return static::canAccessObservationDealer($record, $user);
         }
 
         if ($user->hasRole('auditor') && static::canAccessObservationDealer($record, $user)) {

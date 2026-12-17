@@ -145,7 +145,9 @@ class UsersInfolist
 
         $items = $observations
             ->map(function (Observation $observation): string {
-                $url = e(ObservationResource::getUrl('view', ['record' => $observation]));
+                $url = e($observation->dealer
+                    ? ObservationResource::getUrl('view', ['record' => $observation], tenant: $observation->dealer)
+                    : url('/admin'));
                 $area = e($observation->area ?: 'No audit area');
                 $concern = e(str($observation->concern ?: 'No concern details')->squish()->limit(180));
                 $status = e(ucwords(strtolower((string) $observation->status)));

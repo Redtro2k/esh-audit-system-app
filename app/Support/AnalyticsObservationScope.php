@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Filament\Resources\Observations\ObservationResource;
 use App\Models\Dealer;
 use App\Models\Observation;
+use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -12,7 +13,8 @@ class AnalyticsObservationScope
 {
     public static function query(int|string|null $dealerId = null): Builder
     {
-        $query = Observation::query();
+        $query = Observation::query()
+            ->when(Filament::getTenant(), fn (Builder $query, $tenant) => $query->where('observations.dealer_id', $tenant->getKey()));
         $user = auth()->user();
         $dealerIds = static::visibleDealerIds();
         $selectedDealerId = filled($dealerId) ? (int) $dealerId : null;
@@ -22,20 +24,20 @@ class AnalyticsObservationScope
         }
 
         if ($selectedDealerId) {
-            if (! $user->hasAnyRole(['developer', 'gm']) && ! $dealerIds->contains($selectedDealerId)) {
+            if (! $dealerIds->contains($selectedDealerId)) {
                 return $query->whereRaw('1 = 0');
             }
 
             $query->where('dealer_id', $selectedDealerId);
 
-            if ($user->hasAnyRole(['developer', 'gm'])) {
+            if ($user->hasRole('developer')) {
                 return $query;
             }
 
             return ObservationResource::applyObservationVisibility($query, $user);
         }
 
-        if ($user->hasAnyRole(['developer', 'gm'])) {
+        if ($user->hasRole('developer')) {
             return $query;
         }
 

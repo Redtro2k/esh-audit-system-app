@@ -48,6 +48,8 @@ class EditObservation extends EditRecord
     protected function mutateFormDataBeforeSave(array $data): array
     {
         $record = $this->getRecord();
+        // Editing an observation must never transfer it to a different tenant.
+        $data['dealer_id'] = $record->dealer_id;
         $isManagingAuditFields = ObservationResource::canManageAuditFields($record);
         $isRespondingToObservation = ObservationResource::canRespondToObservation($record) && ! $isManagingAuditFields;
 
@@ -91,8 +93,8 @@ class EditObservation extends EditRecord
         return [
             ViewAction::make(),
             DeleteAction::make()
-                ->authorize(auth()->user()?->hasRole('developer') ?? false)
-                ->hidden(! auth()->user()->hasRole('developer')),
+                ->authorize(fn (): bool => ObservationResource::canDelete($this->getRecord()))
+                ->hidden(fn (): bool => ! ObservationResource::canDelete($this->getRecord())),
         ];
     }
 

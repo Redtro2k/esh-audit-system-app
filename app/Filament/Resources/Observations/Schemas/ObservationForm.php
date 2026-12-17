@@ -16,6 +16,7 @@ use Filament\Forms\Components\MarkdownEditor;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Tabs;
@@ -46,9 +47,7 @@ class ObservationForm
                                     Select::make('dealer_id')
                                         ->label('Dealer')
                                         ->placeholder('Select a dealer')
-                                        ->helperText(fn (): string => self::currentUserMustUseAssignedDealer()
-                                            ? 'This dealer is automatically assigned from your user account.'
-                                            : 'Choose the dealer for this observation. Department and PIC options will follow this dealer.')
+                                        ->helperText('This observation is assigned to the active dealer.')
                                         ->relationship(
                                             'dealer',
                                             'name',
@@ -61,13 +60,16 @@ class ObservationForm
                                         ->preload()
                                         ->required()
                                         ->hidden()
-                                        ->disabled(fn (): bool => self::currentUserMustUseAssignedDealer())
+                                        ->disabled()
                                         ->dehydrated()
                                         ->live()
-                                        ->default(fn (): ?int => self::currentUserDealerId())
+                                        ->default(fn (): ?int => self::currentTenantDealerId() ?? self::currentUserDealerId())
                                         ->afterStateHydrated(function (Set $set, Get $get, $state, $record): void {
-                                            if (self::currentUserMustUseAssignedDealer() && blank($state)) {
-                                                $set('dealer_id', self::currentUserDealerId());
+                                            $tenantDealerId = self::currentTenantDealerId();
+
+                                            if ($tenantDealerId) {
+                                                $state = $tenantDealerId;
+                                                $set('dealer_id', $tenantDealerId);
                                             }
 
                                             if (! $record && filled($state ?: self::resolveDealerId($get))) {
@@ -134,7 +136,14 @@ class ObservationForm
                                             );
                                         })
                                         ->disabled(fn (): bool => false),
-                                    Hidden::make('pic_id'),
+                                    Hidden::make('pic_id')
+                                        ->required()
+                                        ->scopedExists(
+                                            model: User::class,
+                                            column: 'id',
+                                            modifyQueryUsing: fn (Builder $query, Get $get) => $query
+                                                ->whereHas('dealers', fn (Builder $dealers) => $dealers->whereKey(self::resolveDealerId($get))),
+                                        ),
                                     Select::make('pic_assignment')
                                         ->label('PIC')
                                         ->placeholder('Select PIC')
@@ -740,7 +749,14 @@ PROMPT;
 
     private static function resolveDealerId(Get $get): mixed
     {
-        return $get('dealer_id') ?: self::currentUserDealerId();
+        return self::currentTenantDealerId() ?? ($get('dealer_id') ?: self::currentUserDealerId());
+    }
+
+    private static function currentTenantDealerId(): ?int
+    {
+        $tenant = Filament::getTenant();
+
+        return $tenant instanceof Dealer ? (int) $tenant->getKey() : null;
     }
 
     private static function resolveDealerName(Get $get): ?string

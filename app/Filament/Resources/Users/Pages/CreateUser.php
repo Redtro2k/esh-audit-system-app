@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Users\Pages;
 use App\Filament\Resources\Users\UserResource;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 
 class CreateUser extends CreateRecord
 {
@@ -12,6 +13,8 @@ class CreateUser extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
+        $this->ensureUserManagerCannotAssignDeveloperRole($data);
+
         $data['email_verified_at'] = ! empty($data['is_email_verified'])
             ? Carbon::now()
             : null;
@@ -23,6 +26,18 @@ class CreateUser extends CreateRecord
         unset($data['is_email_verified']);
 
         return $data;
+    }
+
+    protected function ensureUserManagerCannotAssignDeveloperRole(array $data): void
+    {
+        if (
+            ! UserResource::canManageUsers()
+            && UserResource::includesDeveloperRole($data['roles'] ?? [])
+        ) {
+            throw ValidationException::withMessages([
+                'data.roles' => 'Only developers can assign the Developer role.',
+            ]);
+        }
     }
 
     protected function hasContributorRole(array $roles): bool

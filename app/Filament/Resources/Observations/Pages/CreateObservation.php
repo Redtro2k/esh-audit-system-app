@@ -4,7 +4,9 @@ namespace App\Filament\Resources\Observations\Pages;
 
 use App\Filament\Resources\Observations\ObservationResource;
 use App\Mail\SendObservation;
+use App\Models\Dealer;
 use App\Models\Observation;
+use Filament\Facades\Filament;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Support\Facades\Mail;
 use YousefAman\FilamentAutosave\HasAutosaveForCreate;
@@ -20,11 +22,15 @@ class CreateObservation extends CreateRecord
         $data['auditor_id'] = auth()->id();
         $data['status'] = 'pending';
 
-        if (auth()->user()->hasAnyRole(['auditor', 'contributor']) && blank($data['dealer_id'] ?? null)) {
+        $tenant = Filament::getTenant();
+
+        if ($tenant instanceof Dealer) {
+            $data['dealer_id'] = $tenant->getKey();
+        } elseif (auth()->user()->hasAnyRole(['auditor', 'admin', 'contributor']) && blank($data['dealer_id'] ?? null)) {
             $data['dealer_id'] = auth()->user()?->dealers()->orderBy('dealers.name')->value('dealers.id');
         }
 
-        if (! auth()->user()->hasAnyRole(['auditor', 'contributor'])) {
+        if (! auth()->user()->hasAnyRole(['auditor', 'admin', 'contributor'])) {
             $data['target_date'] = null;
         }
 

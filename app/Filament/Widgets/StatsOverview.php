@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use App\Filament\Resources\Observations\ObservationResource;
 use App\Support\ObservationAnalyticsCache;
 use CodeWithDennis\FilamentLucideIcons\Enums\LucideIcon;
+use Filament\Facades\Filament;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -67,6 +68,7 @@ class StatsOverview extends StatsOverviewWidget
                 'isRepresentative' => auth()->user()?->hasRole('representative') ?? false,
                 'isContributor' => auth()->user()?->hasRole('contributor') ?? false,
                 'departmentId' => auth()->user()?->department_id,
+                'tenantId' => Filament::getTenant()?->getKey(),
             ],
             now()->addMinutes(10),
             function () use ($startDate, $endDate, $dealerIds): array {
@@ -109,13 +111,17 @@ class StatsOverview extends StatsOverviewWidget
 
     protected function getTabUrl(string $tab): string
     {
-        return url('/admin/observations?'.http_build_query([
+        if (! Filament::getTenant()) {
+            return '#';
+        }
+
+        return ObservationResource::getUrl('index', [
             'filters' => [
                 $tab => [
                     'isActive' => true,
                 ],
             ],
-        ]));
+        ]);
     }
 
     protected function getHeading(): string

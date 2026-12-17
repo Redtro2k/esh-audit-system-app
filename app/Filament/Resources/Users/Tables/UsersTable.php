@@ -99,12 +99,12 @@ class UsersTable
                 ViewAction::make(),
                 EditAction::make(),
                 DeleteAction::make()
-                    ->hidden(fn (User $record): bool => ! UserResource::canManageUsers() || auth()->id() === $record->getKey()),
+                    ->hidden(fn (User $record): bool => ! UserResource::canManageTenantUsers($record) || auth()->id() === $record->getKey()),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
-                        ->hidden(fn (): bool => ! UserResource::canManageUsers())
+                        ->hidden(fn (): bool => ! UserResource::canManageTenantUsers())
                         ->action(function ($records): void {
                             $records
                                 ->reject(fn (User $record): bool => auth()->id() === $record->getKey())

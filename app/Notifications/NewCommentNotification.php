@@ -97,14 +97,18 @@ class NewCommentNotification extends Notification
             $observation = Observation::query()->find($commentableId);
 
             if (! $observation) {
-                return ObservationResource::getUrl('index');
+                return url('/admin');
             }
 
             if (! ObservationResource::canView($observation)) {
-                return ObservationResource::getUrl('index');
+                return $observation->dealer
+                    ? ObservationResource::getUrl('index', tenant: $observation->dealer)
+                    : url('/admin');
             }
 
-            return ObservationResource::getUrl('view', ['record' => $observation]);
+            return $observation->dealer
+                ? ObservationResource::getUrl('view', ['record' => $observation], tenant: $observation->dealer)
+                : url('/admin');
         }
 
         return url('/admin');

@@ -285,7 +285,8 @@ class ObservationsTable
                     ->iconButton()
                     ->tooltip('Send reminder to PIC')
                     ->requiresConfirmation()
-                    ->hidden(fn ($record) => ! auth()->user()->hasRole('auditor') || strtolower($record->status) === 'resolved')
+                    ->hidden(fn (Observation $record): bool => ! ObservationResource::canManageAuditFields($record)
+                        || strtolower($record->status) === 'resolved')
                     ->modalHeading('Send reminder?')
                     ->modalDescription('This will email the PIC with the observation details.')
                     ->action(function ($record) {
@@ -304,8 +305,8 @@ class ObservationsTable
                     ->icon(LucideIcon::ClipboardPen)
                     ->iconButton()
                     ->tooltip('Set or update target date')
-                    ->authorize(auth()->user()?->hasAnyRole(['auditor', 'contributor']) ?? false)
-                    ->hidden(fn ($record) => ! auth()->user()->hasAnyRole(['auditor', 'contributor'])
+                    ->authorize(fn (Observation $record): bool => ObservationResource::canManageAuditFields($record))
+                    ->hidden(fn (Observation $record): bool => ! ObservationResource::canManageAuditFields($record)
                         || strtolower((string) $record->status) === 'resolved')
                     ->modalHeading('Manage target date')
                     ->modalDescription('Target date is optional. Set it now, update it later, or clear it.')
@@ -340,8 +341,8 @@ class ObservationsTable
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
-                        ->authorize(auth()->user()?->hasRole('developer') ?? false)
-                        ->hidden(! auth()->user()->hasRole('developer')),
+                        ->authorize(fn (): bool => ObservationResource::canDeleteAny())
+                        ->hidden(fn (): bool => ! ObservationResource::canDeleteAny()),
                     ExportBulkAction::make()
                         ->label('Export')
                         ->icon(LucideIcon::FileSpreadsheet)

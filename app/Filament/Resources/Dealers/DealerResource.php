@@ -23,6 +23,8 @@ class DealerResource extends Resource
 {
     protected static ?string $model = Dealer::class;
 
+    protected static bool $isScopedToTenant = false;
+
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedBuildingStorefront;
 
     protected static string | UnitEnum | null $navigationGroup = NavigationGroup::MasterData;

@@ -103,6 +103,28 @@
 
             <div class="esh-login-form-card">
                 {{ $this->content }}
+
+                <div class="mt-6 flex flex-col gap-3">
+                    <div class="flex items-center gap-3 text-[0.7rem] font-semibold uppercase tracking-[0.2em] text-gray-400">
+                        <span class="h-px flex-1 bg-gray-200 dark:bg-white/10"></span>
+                        <span>{{ __('or') }}</span>
+                        <span class="h-px flex-1 bg-gray-200 dark:bg-white/10"></span>
+                    </div>
+
+                    <a
+                        href="{{ route('sso.login') }}"
+                        class="flex w-full items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm font-semibold text-gray-800 shadow-sm transition hover:bg-gray-50 dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
+                    >
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path d="M12 3 4.5 6v5.25c0 4.5 3.2 8.3 7.5 9.75 4.3-1.45 7.5-5.25 7.5-9.75V6L12 3Z" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="m8.75 12 2.25 2.25 4.25-4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        {{ __('Sign in with Oben Auth') }}
+                        <x-filament::badge color="warning" size="sm">
+                            {{ __('Beta') }}
+                        </x-filament::badge>
+                    </a>
+                </div>
             </div>
 
             <div class="esh-login-panel-footer">

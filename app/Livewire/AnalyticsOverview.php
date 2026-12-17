@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Enum\NavigationGroup;
 use App\Support\AnalyticsObservationScope;
 use App\Support\ObservationAnalyticsCache;
+use Filament\Facades\Filament;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -81,6 +82,7 @@ class AnalyticsOverview extends StatsOverviewWidget
                 'today' => now()->toDateString(),
                 'userId' => auth()->id(),
                 'dealerIds' => $dealerIds->all(),
+                'tenantId' => Filament::getTenant()?->getKey(),
             ],
             now()->addMinutes(10),
             function (): array {

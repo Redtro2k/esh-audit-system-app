@@ -23,6 +23,8 @@ class DepartmentResource extends Resource
 {
     protected static ?string $model = Department::class;
 
+    protected static bool $isScopedToTenant = false;
+
     protected static string | BackedEnum | null $navigationIcon = Heroicon::OutlinedBuildingOffice2;
 
     protected static string | UnitEnum | null $navigationGroup = NavigationGroup::MasterData;

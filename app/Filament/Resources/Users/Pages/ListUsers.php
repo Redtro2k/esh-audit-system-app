@@ -14,7 +14,7 @@ class ListUsers extends ListRecords
     {
         return [
             CreateAction::make()
-                ->hidden(fn (): bool => ! UserResource::canManageUsers()),
+                ->hidden(fn (): bool => ! UserResource::canManageTenantUsers()),
         ];
     }
 }

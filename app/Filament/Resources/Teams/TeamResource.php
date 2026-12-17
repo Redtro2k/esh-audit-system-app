@@ -4,7 +4,6 @@ namespace App\Filament\Resources\Teams;
 
 use App\Enum\NavigationGroup;
 use App\Filament\Resources\Teams\Pages\ManageTeams;
-use App\Models\Dealer;
 use App\Models\Team;
 use App\Models\User;
 use BackedEnum;
@@ -12,7 +11,6 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -81,22 +79,7 @@ class TeamResource extends Resource
                     ->required()
                     ->maxLength(255)
                     ->placeholder('Enter team name')
-                    ->helperText('Create a team that contributor users can join.'),
-                Select::make('dealer_id')
-                    ->label('Assigned Dealer')
-                    ->relationship(
-                        'dealer',
-                        'name',
-                        modifyQueryUsing: fn ($query) => $query
-                            ->visibleTo(auth()->user())
-                            ->orderBy('name')
-                    )
-                    ->searchable()
-                    ->preload()
-                    ->native(false)
-                    ->required()
-                    ->placeholder('Select a dealer')
-                    ->helperText('Assign this team to the dealer it belongs to.'),
+                    ->helperText('The team will be assigned to the active dealer.'),
             ]);
     }
 
@@ -153,6 +136,6 @@ class TeamResource extends Resource
 
     protected static function canManageTeams(): bool
     {
-        return auth()->user()?->hasRole('developer') ?? false;
+        return auth()->user()?->hasAnyRole(['developer', 'admin']) ?? false;
     }
 }

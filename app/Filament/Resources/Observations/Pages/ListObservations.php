@@ -19,12 +19,12 @@ class ListObservations extends ListRecords
                 ->label('Presentation Mode')
                 ->icon(LucideIcon::Presentation)
                 ->url(ObservationResource::getUrl('presentation'))
-                ->hidden(fn (): bool => ! auth()->user()->hasAnyRole(['auditor', 'gm', 'developer'])),
+                ->hidden(fn (): bool => ! auth()->user()->hasAnyRole(['auditor', 'admin', 'gm', 'developer'])),
 
             CreateAction::make()
                 ->icon(LucideIcon::Plus)
                 ->hidden(fn (): bool => auth()->user()->hasRole('gm')
-                    || ! auth()->user()->hasAnyRole(['auditor', 'contributor', 'developer'])),
+                    || ! auth()->user()->hasAnyRole(['auditor', 'admin', 'contributor', 'developer'])),
         ];
     }
 }

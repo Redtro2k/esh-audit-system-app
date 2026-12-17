@@ -11,6 +11,11 @@ class NewDashboard extends BaseDashboard
 {
     use HasFiltersAction;
 
+    public function getColumns(): int
+    {
+        return 1;
+    }
+
     protected function getHeaderActions(): array
     {
         return [

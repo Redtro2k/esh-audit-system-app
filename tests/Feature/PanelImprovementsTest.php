@@ -26,6 +26,8 @@ beforeEach(function () {
     $this->auditor->dealers()->attach($this->dealer);
     $this->category = ConcernCategory::query()->create(['name' => 'Safety']);
     $this->actingAs($this->auditor);
+    Filament::bootCurrentPanel();
+    Filament::setTenant($this->dealer, isQuiet: true);
     $this->makeObservation = fn (array $data = []) => Observation::query()->create([
         'area' => 'Warehouse',
         'dealer_id' => $this->dealer->id,
@@ -36,6 +38,10 @@ beforeEach(function () {
         'status' => 'ongoing',
         ...$data,
     ]);
+});
+
+afterEach(function () {
+    Filament::setTenant(null, isQuiet: true);
 });
 
 test('dashboard counts and timeline include the final day of the date filter', function () {
@@ -99,7 +105,7 @@ test('observation drafts restore without creating records and stay private to th
     expect(Observation::query()->count())->toBe(0);
     $otherAuditor = User::factory()->create(['department_id' => $this->auditor->department_id]);
     $otherAuditor->assignRole('auditor');
-    $otherAuditor->dealers()->attach($this->dealer);
+    $otherAuditor->dealers()->syncWithoutDetaching([$this->dealer->id]);
     $this->actingAs($otherAuditor);
 
     Livewire::test(CreateObservation::class)->assertSet('autosaveHasDraft', false);

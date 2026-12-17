@@ -7,6 +7,7 @@ use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Arr;
+use Illuminate\Validation\ValidationException;
 
 class EditUser extends EditRecord
 {
@@ -14,7 +15,7 @@ class EditUser extends EditRecord
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        if (UserResource::canAssignTeams() && ! UserResource::canManageUsers()) {
+        if (UserResource::canAssignTeams() && ! UserResource::canManageTenantUsers()) {
             return [
                 'team_id' => Arr::get($data, 'team_id'),
             ];
@@ -25,6 +26,12 @@ class EditUser extends EditRecord
             : null;
 
         $roles = $data['roles'] ?? $this->getRecord()->roles->modelKeys();
+
+        if (! UserResource::canManageUsers() && UserResource::includesDeveloperRole($roles)) {
+            throw ValidationException::withMessages([
+                'data.roles' => 'Only developers can assign the Developer role.',
+            ]);
+        }
 
         if (! $this->hasContributorRole($roles)) {
             $data['team_id'] = null;
@@ -56,7 +63,7 @@ class EditUser extends EditRecord
     {
         return [
             DeleteAction::make()
-                ->hidden(fn (): bool => ! UserResource::canManageUsers() || auth()->id() === $this->getRecord()->getKey()),
+                ->hidden(fn (): bool => ! UserResource::canManageTenantUsers($this->getRecord()) || auth()->id() === $this->getRecord()->getKey()),
         ];
     }
 }

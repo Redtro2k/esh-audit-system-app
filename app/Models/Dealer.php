@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use Filament\Models\Contracts\HasCurrentTenantLabel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-class Dealer extends Model
+class Dealer extends Model implements HasCurrentTenantLabel
 {
     protected $guarded = [];
 
@@ -27,22 +28,27 @@ class Dealer extends Model
         return $this->hasMany(Team::class, 'dealer_id');
     }
 
+    public function observations(): HasMany
+    {
+        return $this->hasMany(Observation::class, 'dealer_id');
+    }
+
+    public function getCurrentTenantLabel(): string
+    {
+        return 'Active dealer';
+    }
+
     public function scopeVisibleTo(Builder $query, ?User $user): Builder
     {
         if (! $user) {
             return $query->whereRaw('1 = 0');
         }
 
-        if ($user->hasAnyRole(['developer', 'gm'])) {
+        if ($user->hasRole('developer')) {
             return $query;
         }
 
-        $dealerIds = $user->dealers()->pluck('dealers.id');
-
-        if ($dealerIds->isNotEmpty()) {
-            return $query->whereIn('id', $dealerIds);
-        }
-
-        return $query->where('created_by', $user->getKey());
+        // Ownership of the dealer record is not a membership grant.
+        return $query->whereIn('dealers.id', $user->dealers()->select('dealers.id'));
     }
 }

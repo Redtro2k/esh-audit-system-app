@@ -5,11 +5,14 @@ namespace App\Providers\Filament;
 use App\Filament\Pages\NewDashboard;
 use App\Filament\Pages\NewLogin;
 use App\Filament\Pages\Profile;
+use App\Filament\Pages\Tenancy\EditDealerProfile;
+use App\Filament\Pages\Tenancy\RegisterDealer;
 use App\Filament\Resources\Observations\ObservationResource;
 use App\Filament\Resources\Teams\TeamResource;
 use App\Filament\Resources\Users\UserResource;
 use App\Filament\Widgets\LatestOngoing;
 use App\Filament\Widgets\StatsOverview;
+use App\Models\Dealer;
 use CharrafiMed\GlobalSearchModal\GlobalSearchModalPlugin;
 use Devonab\FilamentEasyFooter\EasyFooterPlugin;
 use Filament\Http\Middleware\Authenticate;
@@ -51,6 +54,11 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
+            ->tenant(Dealer::class)
+            ->tenantRoutePrefix('dealer')
+            ->tenantRegistration(RegisterDealer::class)
+            ->tenantProfile(EditDealerProfile::class)
+            ->searchableTenantMenu()
             ->maxContentWidth(Width::Full)
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->profile(Profile::class)

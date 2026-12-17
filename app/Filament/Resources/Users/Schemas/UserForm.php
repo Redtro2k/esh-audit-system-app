@@ -32,7 +32,7 @@ class UserForm
                             ->schema([
                                 FileUpload::make('avatar_url')
                                     ->label('Profile Picture')
-                                    ->disabled(fn (): bool => UserResource::canAssignTeams() && ! UserResource::canManageUsers())
+                                    ->disabled(fn (): bool => ! UserResource::canManageTenantUsers())
                                     ->disk('public')
                                     ->directory('avatars')
                                     ->image()
@@ -43,20 +43,20 @@ class UserForm
                                 Grid::make(2)
                                     ->schema([
                                         TextInput::make('name')
-                                            ->disabled(fn (): bool => UserResource::canAssignTeams() && ! UserResource::canManageUsers())
+                                            ->disabled(fn (): bool => ! UserResource::canManageTenantUsers())
                                             ->required()
                                             ->maxLength(255)
                                             ->placeholder('Enter full name')
                                             ->helperText('This name will be shown throughout the app.'),
                                         TextInput::make('username')
-                                            ->disabled(fn (): bool => UserResource::canAssignTeams() && ! UserResource::canManageUsers())
+                                            ->disabled(fn (): bool => ! UserResource::canManageTenantUsers())
                                             ->required()
                                             ->maxLength(255)
                                             ->unique(ignoreRecord: true)
                                             ->placeholder('Enter username')
                                             ->helperText('Use a unique username for login and identification.'),
                                         TextInput::make('email')
-                                            ->disabled(fn (): bool => UserResource::canAssignTeams() && ! UserResource::canManageUsers())
+                                            ->disabled(fn (): bool => ! UserResource::canManageTenantUsers())
                                             ->email()
                                             ->required()
                                             ->maxLength(255)
@@ -65,7 +65,7 @@ class UserForm
                                             ->helperText('Use the user\'s active company email address.'),
                                         Toggle::make('is_email_verified')
                                             ->label('Email Verified')
-                                            ->disabled(fn (): bool => UserResource::canAssignTeams() && ! UserResource::canManageUsers())
+                                            ->disabled(fn (): bool => ! UserResource::canManageTenantUsers())
                                             ->helperText('Enable this to mark the user email as verified.')
                                             ->default(false)
                                             ->dehydrated(false)
@@ -74,7 +74,7 @@ class UserForm
                                             }),
                                         Select::make('department_id')
                                             ->label('Department')
-                                            ->disabled(fn (): bool => UserResource::canAssignTeams() && ! UserResource::canManageUsers())
+                                            ->disabled(fn (): bool => ! UserResource::canManageTenantUsers())
                                             ->options(Department::query()->orderBy('name')->pluck('name', 'id'))
                                             ->searchable()
                                             ->preload()
@@ -89,7 +89,7 @@ class UserForm
                                                 'name',
                                                 modifyQueryUsing: fn ($query) => $query->visibleTo(auth()->user())->orderBy('name')
                                             )
-                                            ->disabled(fn (): bool => UserResource::canAssignTeams() && ! UserResource::canManageUsers())
+                                            ->disabled(fn (): bool => ! UserResource::canManageUsers())
                                             ->multiple()
                                             ->maxItems(fn (Get $get, ?User $record): ?int => self::shouldLimitDealersToOne($get('roles'), $record) ? 1 : null)
                                             ->searchable()
@@ -131,13 +131,21 @@ class UserForm
                                             })
                                             ->nullable(),
                                         Select::make('roles')
-                                            ->relationship('roles', 'name')
-                                            ->disabled(fn (): bool => UserResource::canAssignTeams() && ! UserResource::canManageUsers())
+                                            ->relationship(
+                                                'roles',
+                                                'name',
+                                                modifyQueryUsing: fn ($query) => $query
+                                                    ->when(! UserResource::canManageUsers(), fn ($roles) => $roles->where('name', '!=', 'developer'))
+                                            )
+                                            ->disabled(fn (): bool => ! UserResource::canManageTenantUsers())
                                             ->multiple()
                                             ->preload()
                                             ->searchable()
                                             ->native(false)
-                                            ->options(Role::query()->orderBy('name')->pluck('name', 'id'))
+                                            ->options(fn () => Role::query()
+                                                ->when(! UserResource::canManageUsers(), fn ($roles) => $roles->where('name', '!=', 'developer'))
+                                                ->orderBy('name')
+                                                ->pluck('name', 'id'))
                                             ->placeholder('Select one or more roles')
                                             ->helperText('Choose the access role(s) this user should have.')
                                             ->live()
@@ -159,6 +167,7 @@ class UserForm
                                             ->required(),
                                         Select::make('team_id')
                                             ->label('Team')
+                                            ->disabled(fn (): bool => ! UserResource::canManageTenantUsers() && ! UserResource::canAssignTeams())
                                             ->options(function (Get $get, ?User $record): array {
                                                 $dealerIds = collect($get('dealers') ?? $record?->dealers->modelKeys() ?? [])
                                                     ->filter(fn ($dealerId) => filled($dealerId))
@@ -185,7 +194,7 @@ class UserForm
                                             ->required(fn (Get $get, ?User $record): bool => self::shouldUseTeamSelection($get('roles'), $record)),
                                         TextInput::make('password')
                                             ->label('Password')
-                                            ->disabled(fn (): bool => UserResource::canAssignTeams() && ! UserResource::canManageUsers())
+                                            ->disabled(fn (): bool => ! UserResource::canManageTenantUsers())
                                             ->password()
                                             ->revealable()
                                             ->required(fn (string $operation): bool => $operation === 'create')
